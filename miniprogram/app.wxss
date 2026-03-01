@@ -1,0 +1,137 @@
+/* 全局样式 */
+page {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background-color: #ffffff;
+  color: #1d1d1f;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+/* 通用工具类 */
+.container {
+  padding: 24rpx 32rpx;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 24rpx;
+  padding: 32rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.04);
+}
+
+.text-primary { color: #0071e3; }
+.text-secondary { color: #6e6e73; }
+.text-muted { color: #86868b; }
+.text-dark { color: #1d1d1f; }
+
+.text-xs { font-size: 22rpx; }
+.text-sm { font-size: 26rpx; }
+.text-base { font-size: 28rpx; }
+.text-lg { font-size: 32rpx; }
+.text-xl { font-size: 36rpx; }
+.text-2xl { font-size: 44rpx; }
+
+.font-medium { font-weight: 500; }
+.font-semibold { font-weight: 600; }
+.font-bold { font-weight: 700; }
+
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.justify-center { justify-content: center; }
+.gap-sm { gap: 12rpx; }
+.gap-md { gap: 20rpx; }
+.gap-lg { gap: 32rpx; }
+
+.rounded-lg { border-radius: 16rpx; }
+.rounded-xl { border-radius: 24rpx; }
+.rounded-full { border-radius: 999rpx; }
+
+.bg-gray { background-color: #f5f5f7; }
+.bg-white { background-color: #ffffff; }
+
+.border-bottom {
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+/* 模块颜色 */
+.module-blue { background-color: #eff6ff; border: 1rpx solid #dbeafe; }
+.module-blue .module-text { color: #1d4ed8; }
+.module-orange { background-color: #fff7ed; border: 1rpx solid #fed7aa; }
+.module-orange .module-text { color: #c2410c; }
+.module-cyan { background-color: #ecfeff; border: 1rpx solid #a5f3fc; }
+.module-cyan .module-text { color: #0e7490; }
+.module-purple { background-color: #faf5ff; border: 1rpx solid #e9d5ff; }
+.module-purple .module-text { color: #7e22ce; }
+.module-green { background-color: #f0fdf4; border: 1rpx solid #bbf7d0; }
+.module-green .module-text { color: #15803d; }
+.module-yellow { background-color: #fefce8; border: 1rpx solid #fef08a; }
+.module-yellow .module-text { color: #a16207; }
+.module-red { background-color: #fef2f2; border: 1rpx solid #fecaca; }
+.module-red .module-text { color: #b91c1c; }
+
+/* 按钮 */
+.btn-primary {
+  background-color: #0071e3;
+  color: #ffffff;
+  border-radius: 16rpx;
+  padding: 16rpx 32rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  text-align: center;
+  border: none;
+}
+
+.btn-primary::after { border: none; }
+
+.btn-secondary {
+  background-color: #f5f5f7;
+  color: #1d1d1f;
+  border-radius: 16rpx;
+  padding: 16rpx 32rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  text-align: center;
+  border: none;
+}
+
+.btn-secondary::after { border: none; }
+
+/* 标签 */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+/* 空状态 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 120rpx 60rpx;
+}
+
+.empty-state .icon {
+  font-size: 80rpx;
+  margin-bottom: 24rpx;
+}
+
+.empty-state .title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1d1d1f;
+  margin-bottom: 12rpx;
+}
+
+.empty-state .desc {
+  font-size: 26rpx;
+  color: #86868b;
+  text-align: center;
+}

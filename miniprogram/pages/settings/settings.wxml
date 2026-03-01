@@ -1,0 +1,45 @@
+<view class="page">
+  <view class="header">
+    <text class="header-title">⚙️ AI 助手设置</text>
+    <text class="header-desc">配置 API Key 后即可使用 AI 学习助教功能</text>
+  </view>
+
+  <!-- API Key -->
+  <view class="section">
+    <text class="section-title">PackyAPI Key</text>
+    <text class="section-desc">用于调用 AI 模型接口</text>
+    <view class="input-wrap">
+      <input class="setting-input" type="text" placeholder="输入你的 API Key" value="{{apiKey}}" bindinput="onApiKeyInput" password="{{!apiKey || saved}}" />
+    </view>
+    <text class="current-key" wx:if="{{maskedKey}}">当前：{{maskedKey}}</text>
+  </view>
+
+  <!-- 模型选择 -->
+  <view class="section">
+    <text class="section-title">AI 模型</text>
+    <text class="section-desc">选择用于对话的模型</text>
+    <picker mode="selector" range="{{modelOptions}}" range-key="label" value="{{modelIndex}}" bindchange="onModelChange">
+      <view class="picker-display">
+        <text>{{modelOptions[modelIndex].label}}</text>
+        <text class="picker-arrow">▾</text>
+      </view>
+    </picker>
+  </view>
+
+  <!-- 操作按钮 -->
+  <view class="actions">
+    <view class="btn-primary save-btn" bindtap="saveSettings">保存设置</view>
+    <view class="btn-secondary clear-btn" bindtap="clearSettings" wx:if="{{maskedKey}}">清除设置</view>
+  </view>
+
+  <!-- 说明 -->
+  <view class="info-section">
+    <text class="info-title">💡 使用说明</text>
+    <view class="info-list">
+      <text class="info-item">1. 前往 PackyAPI 获取 API Key</text>
+      <text class="info-item">2. 将 Key 粘贴到上方输入框并保存</text>
+      <text class="info-item">3. 返回课程页面，点击 AI 助教即可使用</text>
+      <text class="info-item">4. API Key 仅存储在本地，不会上传到任何服务器</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,74 @@
+<view class="page">
+  <!-- 标题区 -->
+  <view class="header">
+    <text class="header-title">🔔 复习计划</text>
+    <text class="header-desc">基于艾宾浩斯遗忘曲线，间隔 1/2/4/7/15/30 天复习</text>
+  </view>
+
+  <!-- Tab 切换 -->
+  <view class="tabs">
+    <view class="tab {{tab === 'due' ? 'tab-active' : ''}}" bindtap="switchTab" data-tab="due">
+      <text>待复习</text>
+      <text class="tab-badge" wx:if="{{dueCount > 0}}">{{dueCount}}</text>
+    </view>
+    <view class="tab {{tab === 'upcoming' ? 'tab-active' : ''}}" bindtap="switchTab" data-tab="upcoming">
+      <text>即将到期</text>
+    </view>
+    <view class="tab {{tab === 'completed' ? 'tab-active' : ''}}" bindtap="switchTab" data-tab="completed">
+      <text>已完成</text>
+    </view>
+  </view>
+
+  <!-- 待复习列表 -->
+  <view class="list" wx:if="{{tab === 'due'}}">
+    <view class="review-card" wx:for="{{dueItems}}" wx:key="id">
+      <view class="review-left" bindtap="goToLesson" data-target="{{item.targetId}}" data-type="{{item.type}}">
+        <text class="review-icon">{{item.icon}}</text>
+        <view class="review-info">
+          <text class="review-title">{{item.shortTitle}}</text>
+          <text class="review-meta">{{item.moduleIcon}} {{item.moduleTitle}} · {{item.intervalLabel}}</text>
+        </view>
+      </view>
+      <view class="btn-primary review-done-btn" bindtap="markDone" data-id="{{item.id}}">完成</view>
+    </view>
+    <view class="empty-state" wx:if="{{dueItems.length === 0}}">
+      <text class="icon">🎉</text>
+      <text class="title">没有待复习的内容</text>
+      <text class="desc">继续学习新课程，系统会自动安排复习计划</text>
+    </view>
+  </view>
+
+  <!-- 即将到期列表 -->
+  <view class="list" wx:if="{{tab === 'upcoming'}}">
+    <view class="review-card" wx:for="{{upcomingItems}}" wx:key="id">
+      <view class="review-left" bindtap="goToLesson" data-target="{{item.targetId}}" data-type="{{item.type}}">
+        <text class="review-icon">{{item.icon}}</text>
+        <view class="review-info">
+          <text class="review-title">{{item.shortTitle}}</text>
+          <text class="review-meta">{{item.intervalLabel}} · 下次：{{item.nextReviewDate}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="empty-state" wx:if="{{upcomingItems.length === 0}}">
+      <text class="icon">📅</text>
+      <text class="title">暂无即将到期的复习</text>
+      <text class="desc">学习课程后会自动生成复习计划</text>
+    </view>
+  </view>
+
+  <!-- 已完成列表 -->
+  <view class="list" wx:if="{{tab === 'completed'}}">
+    <view class="review-card review-completed" wx:for="{{completedItems}}" wx:key="id">
+      <text class="review-icon">✅</text>
+      <view class="review-info">
+        <text class="review-title">{{item.shortTitle}}</text>
+        <text class="review-meta">{{item.moduleIcon}} {{item.moduleTitle}} · 全部轮次完成</text>
+      </view>
+    </view>
+    <view class="empty-state" wx:if="{{completedItems.length === 0}}">
+      <text class="icon">📚</text>
+      <text class="title">还没有完成的复习</text>
+      <text class="desc">完成复习后会显示在这里</text>
+    </view>
+  </view>
+</view>

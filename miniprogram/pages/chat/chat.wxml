@@ -1,0 +1,71 @@
+<view class="page">
+  <!-- 导师选择 -->
+  <view class="tutor-selector">
+    <text class="tutor-label">选择助教角色</text>
+    <view class="tutor-grid">
+      <view class="tutor-btn {{selectedTutorId === item.id ? 'tutor-active tutor-' + item.color : ''}}"
+        wx:for="{{tutors}}" wx:key="id" bindtap="selectTutor" data-id="{{item.id}}">
+        <text class="tutor-icon">{{item.icon}}</text>
+        <text class="tutor-name">{{item.name}}</text>
+      </view>
+    </view>
+    <text class="tutor-desc">{{selectedTutor.description}}</text>
+  </view>
+
+  <!-- 无 API Key 提示 -->
+  <view class="no-key-banner" wx:if="{{!hasApiKey}}">
+    <text class="no-key-icon">⚠️</text>
+    <view class="no-key-content">
+      <text class="no-key-title">需要配置 API Key</text>
+      <text class="no-key-desc">前往设置页面配置 PackyAPI Key 后即可使用</text>
+    </view>
+    <view class="btn-primary" bindtap="goToSettings">去配置</view>
+  </view>
+
+  <!-- 消息列表 -->
+  <scroll-view scroll-y scroll-into-view="{{scrollToView}}" class="message-list" wx:if="{{hasApiKey}}">
+    <!-- 空状态 -->
+    <view class="empty-chat" wx:if="{{messages.length === 0}}">
+      <text class="empty-icon">{{selectedTutor.icon}}</text>
+      <text class="empty-name">{{selectedTutor.name}}</text>
+      <text class="empty-desc">{{selectedTutor.description}}</text>
+      <view class="btn-primary" bindtap="startChat">开始学习 →</view>
+    </view>
+
+    <!-- 消息 -->
+    <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}"
+      class="msg-row {{item.role === 'user' ? 'msg-user' : 'msg-assistant'}}">
+      <view class="msg-avatar" wx:if="{{item.role === 'assistant'}}">
+        <text>{{selectedTutor.icon}}</text>
+      </view>
+      <view class="msg-bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-assistant'}}">
+        <text class="msg-text" user-select>{{item.content}}</text>
+        <view class="msg-loading" wx:if="{{item.isLoading && !item.content}}">
+          <text class="loading-dot">●</text>
+          <text class="loading-dot">●</text>
+          <text class="loading-dot">●</text>
+        </view>
+      </view>
+      <view class="msg-actions" wx:if="{{item.role === 'assistant' && !item.isLoading && item.content}}">
+        <text class="msg-save" bindtap="saveAsNote" data-idx="{{index}}">📝 保存笔记</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 输入栏 -->
+  <view class="input-bar" wx:if="{{hasApiKey}}">
+    <view class="input-row">
+      <textarea class="chat-input" value="{{inputText}}" bindinput="onInputChange"
+        bindconfirm="onSend" placeholder="输入消息..." disabled="{{isLoading}}"
+        confirm-type="send" auto-height maxlength="2000" />
+      <view class="send-btn {{(!inputText && !isLoading) ? 'send-disabled' : ''}}" bindtap="onSend">
+        <text wx:if="{{isLoading}}" class="send-loading">⏳</text>
+        <text wx:else class="send-icon">↑</text>
+      </view>
+    </view>
+    <view class="input-hint-row">
+      <text class="input-hint">当前课程：{{lessonTitle}}</text>
+      <text class="clear-btn" wx:if="{{messages.length > 0}}" bindtap="clearChat">清空对话</text>
+    </view>
+  </view>
+</view>

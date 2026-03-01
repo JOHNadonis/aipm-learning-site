@@ -1,0 +1,14 @@
+{
+  "name": "aipm-paper-admin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AIPM 论文管理后台 - AI生成 + 自动发布",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "gray-matter": "^4.0.3"
+  }
+}

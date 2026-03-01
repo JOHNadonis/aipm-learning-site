@@ -1,0 +1,40 @@
+<view class="page">
+  <!-- 搜索栏 -->
+  <view class="search-bar">
+    <view class="search-input-wrap">
+      <text class="search-icon">🔍</text>
+      <input class="search-input" placeholder="搜索笔记..." value="{{searchQuery}}" bindinput="onSearchInput" />
+      <text class="search-clear" wx:if="{{searchQuery}}" bindtap="clearSearch">✕</text>
+    </view>
+  </view>
+
+  <!-- 笔记统计 -->
+  <view class="notes-count" wx:if="{{notes.length > 0}}">
+    <text>共 {{notes.length}} 条笔记</text>
+  </view>
+
+  <!-- 笔记列表 -->
+  <view class="note-list" wx:if="{{notes.length > 0}}">
+    <view class="note-card" wx:for="{{notes}}" wx:key="id">
+      <view class="note-header">
+        <view class="note-meta">
+          <text class="note-source-tag">{{item.sourceLabel}}</text>
+          <text class="note-date">{{item.date}}</text>
+        </view>
+        <text class="note-lesson" bindtap="goToLesson" data-slug="{{item.lessonSlug}}">{{item.lessonTitle}}</text>
+      </view>
+      <text class="note-content" user-select>{{item.preview}}</text>
+      <view class="note-actions">
+        <text class="note-action" bindtap="copyNote" data-content="{{item.content}}">📋 复制</text>
+        <text class="note-action note-delete" bindtap="deleteNoteAction" data-id="{{item.id}}">🗑 删除</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 空状态 -->
+  <view class="empty-state" wx:if="{{notes.length === 0}}">
+    <text class="icon">📝</text>
+    <text class="title">{{searchQuery ? '没有找到匹配的笔记' : '还没有笔记'}}</text>
+    <text class="desc">{{searchQuery ? '试试其他关键词' : '在课程页面中记录笔记，或保存 AI 对话内容'}}</text>
+  </view>
+</view>

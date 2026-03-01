@@ -1,0 +1,112 @@
+<!-- 加载中 -->
+<view class="loading-state" wx:if="{{loading}}">
+  <text class="loading-text">加载课程中...</text>
+</view>
+
+<view class="page" wx:if="{{lesson && !loading}}">
+  <!-- 面包屑 -->
+  <view class="breadcrumb">
+    <text class="crumb" bindtap="goBack">课程概览</text>
+    <text class="crumb-sep">›</text>
+    <text class="crumb">{{lesson.moduleTitle}}</text>
+    <text class="crumb-sep">›</text>
+    <text class="crumb-current">{{lesson.title}}</text>
+  </view>
+
+  <!-- 文章内容 -->
+  <view class="article">
+    <block wx:for="{{nodes}}" wx:key="index">
+      <!-- 标题 -->
+      <view wx:if="{{item.type === 'heading' && item.level === 1}}" class="md-h1">{{item.content}}</view>
+      <view wx:elif="{{item.type === 'heading' && item.level === 2}}" class="md-h2">{{item.content}}</view>
+      <view wx:elif="{{item.type === 'heading' && item.level === 3}}" class="md-h3">{{item.content}}</view>
+      <view wx:elif="{{item.type === 'heading' && item.level === 4}}" class="md-h4">{{item.content}}</view>
+
+      <!-- 段落 -->
+      <view wx:elif="{{item.type === 'paragraph'}}" class="md-p">{{item.content}}</view>
+
+      <!-- 代码块 -->
+      <view wx:elif="{{item.type === 'code'}}" class="md-codeblock">
+        <text class="md-code-lang" wx:if="{{item.lang}}">{{item.lang}}</text>
+        <scroll-view scroll-x class="md-code-scroll">
+          <text class="md-code-text" user-select>{{item.content}}</text>
+        </scroll-view>
+      </view>
+
+      <!-- 引用 -->
+      <view wx:elif="{{item.type === 'blockquote'}}" class="md-blockquote">
+        <text>{{item.content}}</text>
+      </view>
+
+      <!-- 无序列表 -->
+      <view wx:elif="{{item.type === 'ul'}}" class="md-list">
+        <view class="md-li" wx:for="{{item.items}}" wx:for-item="li" wx:key="*this">
+          <text class="md-li-dot">•</text>
+          <text class="md-li-text">{{li}}</text>
+        </view>
+      </view>
+
+      <!-- 有序列表 -->
+      <view wx:elif="{{item.type === 'ol'}}" class="md-list">
+        <view class="md-li" wx:for="{{item.items}}" wx:for-item="li" wx:for-index="idx" wx:key="*this">
+          <text class="md-li-num">{{idx + 1}}.</text>
+          <text class="md-li-text">{{li}}</text>
+        </view>
+      </view>
+
+      <!-- 表格 -->
+      <scroll-view wx:elif="{{item.type === 'table'}}" scroll-x class="md-table-wrap">
+        <view class="md-table">
+          <view class="md-tr md-thead">
+            <text class="md-th" wx:for="{{item.header}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
+          </view>
+          <view class="md-tr" wx:for="{{item.rows}}" wx:for-item="row" wx:key="index">
+            <text class="md-td" wx:for="{{row}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- 水平线 -->
+      <view wx:elif="{{item.type === 'hr'}}" class="md-hr"></view>
+    </block>
+  </view>
+
+  <!-- 操作栏 -->
+  <view class="action-bar">
+    <view class="action-btn" bindtap="goToChat">
+      <text class="action-icon">🤖</text>
+      <text class="action-label">AI 助教</text>
+    </view>
+    <view class="action-btn" bindtap="toggleNoteInput">
+      <text class="action-icon">📝</text>
+      <text class="action-label">记笔记</text>
+    </view>
+  </view>
+
+  <!-- 笔记输入 -->
+  <view class="note-input-area" wx:if="{{showNoteInput}}">
+    <textarea class="note-textarea" placeholder="写下你的笔记..." value="{{noteText}}" bindinput="onNoteInput" auto-focus maxlength="2000" />
+    <view class="note-actions">
+      <view class="btn-secondary" bindtap="toggleNoteInput">取消</view>
+      <view class="btn-primary" bindtap="saveNoteAction">保存笔记</view>
+    </view>
+  </view>
+
+  <!-- 上下节导航 -->
+  <view class="nav-footer">
+    <view class="nav-btn {{!prevLesson ? 'nav-disabled' : ''}}" bindtap="{{prevLesson ? 'goToLesson' : ''}}" data-slug="{{prevLesson.slug}}">
+      <text class="nav-arrow">←</text>
+      <view wx:if="{{prevLesson}}">
+        <text class="nav-label">上一节</text>
+        <text class="nav-title">{{prevLesson.title}}</text>
+      </view>
+    </view>
+    <view class="nav-btn nav-right {{!nextLesson ? 'nav-disabled' : ''}}" bindtap="{{nextLesson ? 'goToLesson' : ''}}" data-slug="{{nextLesson.slug}}">
+      <view wx:if="{{nextLesson}}">
+        <text class="nav-label">下一节</text>
+        <text class="nav-title">{{nextLesson.title}}</text>
+      </view>
+      <text class="nav-arrow">→</text>
+    </view>
+  </view>
+</view>

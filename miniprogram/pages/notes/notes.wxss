@@ -1,0 +1,36 @@
+.page { padding: 0 0 40rpx; }
+
+/* 搜索栏 */
+.search-bar { padding: 20rpx 24rpx; background: #fff; border-bottom: 1rpx solid #f0f0f0; }
+.search-input-wrap {
+  display: flex; align-items: center; gap: 12rpx;
+  background: #f5f5f7; border-radius: 20rpx; padding: 16rpx 24rpx;
+}
+.search-icon { font-size: 28rpx; }
+.search-input { flex: 1; font-size: 26rpx; color: #1d1d1f; }
+.search-clear { font-size: 24rpx; color: #86868b; padding: 8rpx; }
+
+/* 统计 */
+.notes-count { padding: 20rpx 32rpx 0; font-size: 22rpx; color: #86868b; }
+
+/* 笔记列表 */
+.note-list { padding: 16rpx 24rpx; }
+.note-card {
+  background: #fff; border-radius: 20rpx; padding: 24rpx;
+  margin-bottom: 16rpx; box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04);
+}
+.note-header { margin-bottom: 16rpx; }
+.note-meta { display: flex; align-items: center; gap: 12rpx; margin-bottom: 8rpx; }
+.note-source-tag {
+  font-size: 20rpx; color: #0071e3; background: #eff6ff;
+  padding: 4rpx 12rpx; border-radius: 8rpx; font-weight: 500;
+}
+.note-date { font-size: 22rpx; color: #86868b; }
+.note-lesson { font-size: 22rpx; color: #0071e3; display: block; }
+.note-content {
+  font-size: 26rpx; color: #1d1d1f; line-height: 1.7;
+  margin-bottom: 16rpx; display: block;
+}
+.note-actions { display: flex; gap: 32rpx; }
+.note-action { font-size: 22rpx; color: #86868b; }
+.note-delete { color: #ef4444; }

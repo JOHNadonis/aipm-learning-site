@@ -1,0 +1,108 @@
+<view class="page">
+  <!-- Hero -->
+  <view class="hero">
+    <view class="hero-top">
+      <view class="logo">DC</view>
+      <view class="hero-text">
+        <text class="hero-title">智算弱电学习系统</text>
+        <text class="hero-subtitle">智算中心弱电智能化解决方案架构师备考教材</text>
+      </view>
+    </view>
+    <view class="stats">
+      <view class="stat-item">
+        <view class="stat-dot dot-blue"></view>
+        <text>{{moduleCount}} 个模块</text>
+      </view>
+      <view class="stat-item">
+        <view class="stat-dot dot-green"></view>
+        <text>{{totalLessons}} 节课程</text>
+      </view>
+      <view class="stat-item">
+        <view class="stat-dot dot-purple"></view>
+        <text>4 个 AI 助教</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 项目锚点 -->
+  <view class="info-banner">
+    <text class="info-icon">💡</text>
+    <view class="info-content">
+      <text class="info-title">项目锚点：北京平谷智算数据中心</text>
+      <text class="info-desc">9120 个标准 6kW 机柜 · 6 栋建筑 · 热通道封闭方案 · 已成功中标\n所有教材内容均以此项目为实战案例。</text>
+    </view>
+  </view>
+
+  <!-- 复习提醒 -->
+  <view class="review-banner" wx:if="{{dueCount > 0}}" bindtap="goToReview">
+    <text class="review-icon">🔔</text>
+    <text class="review-text">你有 {{dueCount}} 个复习任务到期</text>
+    <text class="review-arrow">→</text>
+  </view>
+
+  <!-- 模块卡片 -->
+  <view class="module-grid">
+    <view class="module-card module-{{item.color}}" wx:for="{{modules}}" wx:key="key">
+      <view class="module-header">
+        <view class="module-header-left">
+          <text class="module-icon">{{item.icon}}</text>
+          <view>
+            <text class="module-key module-text">{{item.key}}</text>
+            <text class="module-title">{{item.title}}</text>
+          </view>
+        </view>
+        <text class="module-count">{{item.totalLessons}} 节</text>
+      </view>
+
+      <text class="module-desc">{{item.description}}</text>
+
+      <view class="lesson-list">
+        <view class="lesson-item" wx:for="{{item.lessons}}" wx:for-item="lesson" wx:key="slug" bindtap="goToLesson" data-slug="{{lesson.slug}}">
+          <view class="lesson-dot dot-{{item.color}}"></view>
+          <text class="lesson-name">{{lesson.shortTitle}}</text>
+        </view>
+        <text class="lesson-more" wx:if="{{item.moreCount > 0}}">+ {{item.moreCount}} 节更多内容</text>
+      </view>
+
+      <view class="module-start" bindtap="goToLesson" data-slug="{{item.firstSlug}}" wx:if="{{item.firstSlug}}">
+        <text class="module-start-text module-text">开始学习 →</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- AI 助教介绍 -->
+  <view class="ai-section">
+    <text class="ai-section-title">🤖 AI 学习助教</text>
+    <view class="ai-grid">
+      <view class="ai-card">
+        <text class="ai-card-icon">🎓</text>
+        <view>
+          <text class="ai-card-name">2σ苏格拉底导师</text>
+          <text class="ai-card-desc">主动提问，根据回答校准难度</text>
+        </view>
+      </view>
+      <view class="ai-card">
+        <text class="ai-card-icon">📝</text>
+        <view>
+          <text class="ai-card-name">闭卷考官</text>
+          <text class="ai-card-desc">出题→等答→评分→讲解</text>
+        </view>
+      </view>
+      <view class="ai-card">
+        <text class="ai-card-icon">💼</text>
+        <view>
+          <text class="ai-card-name">面试教练</text>
+          <text class="ai-card-desc">STAR法则，模拟真实面试</text>
+        </view>
+      </view>
+      <view class="ai-card">
+        <text class="ai-card-icon">💡</text>
+        <view>
+          <text class="ai-card-name">概念解析师</text>
+          <text class="ai-card-desc">生活类比，从零解释</text>
+        </view>
+      </view>
+    </view>
+    <text class="ai-hint" bindtap="goToSettings">点击 AI助教 Tab 使用 · 需先在设置页面配置 API Key →</text>
+  </view>
+</view>
