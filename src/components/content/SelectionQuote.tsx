@@ -84,11 +84,12 @@ export default function SelectionQuote({ children, onQuote, onAsk, onSaveNote }:
       {popup && (
         <div
           data-quote-btn
-          className="absolute z-50 pointer-events-auto"
+          className="absolute pointer-events-auto"
           style={{
             left: popup.x,
             top: popup.y,
             transform: "translate(-50%, -100%)",
+            zIndex: 2147483647,
           }}
         >
           <div className="flex items-center bg-[#1d1d1f] rounded-full shadow-lg overflow-hidden">
