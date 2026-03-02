@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
+import MermaidBlock from "../ai/MermaidBlock";
 import "highlight.js/styles/github.css";
 
 interface MarkdownRendererProps {
@@ -47,7 +48,12 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
           ),
           // Inline code
           code: ({ className, children, ...props }) => {
+            const isMermaid = className?.includes("language-mermaid");
             const isBlock = className?.includes("language-");
+            if (isMermaid) {
+              const code = String(children).replace(/\n$/, "");
+              return <MermaidBlock code={code} />;
+            }
             if (isBlock) {
               return (
                 <code className={className} {...props}>

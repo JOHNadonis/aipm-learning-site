@@ -5,10 +5,11 @@ import { useEffect, useRef, useState, useCallback } from "react";
 interface SelectionQuoteProps {
   children: React.ReactNode;
   onQuote: (text: string) => void;
+  onAsk?: (text: string) => void;
   onSaveNote?: (text: string) => void;
 }
 
-export default function SelectionQuote({ children, onQuote, onSaveNote }: SelectionQuoteProps) {
+export default function SelectionQuote({ children, onQuote, onAsk, onSaveNote }: SelectionQuoteProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [popup, setPopup] = useState<{ x: number; y: number; text: string } | null>(null);
   const [saveToast, setSaveToast] = useState(false);
@@ -60,6 +61,13 @@ export default function SelectionQuote({ children, onQuote, onSaveNote }: Select
     window.getSelection()?.removeAllRanges();
   };
 
+  const handleAsk = () => {
+    if (!popup || !onAsk) return;
+    onAsk(popup.text);
+    setPopup(null);
+    window.getSelection()?.removeAllRanges();
+  };
+
   const handleSaveNote = () => {
     if (!popup || !onSaveNote) return;
     onSaveNote(popup.text);
@@ -95,6 +103,22 @@ export default function SelectionQuote({ children, onQuote, onSaveNote }: Select
               </svg>
               引用到助手
             </button>
+            {onAsk && (
+              <>
+                <div className="w-px h-4 bg-gray-600" />
+                <button
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleAsk}
+                  className="flex items-center gap-1.5 text-white text-xs px-3 py-1.5 hover:bg-[#333] transition-colors whitespace-nowrap"
+                >
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                  解释一下
+                </button>
+              </>
+            )}
             {onSaveNote && (
               <>
                 <div className="w-px h-4 bg-gray-600" />

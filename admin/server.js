@@ -15,6 +15,8 @@ const path = require('path');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const matter = require('gray-matter');
+const https = require('https');
+const http = require('http');
 const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 
 // ─── 配置 ──────────────────────────────────────────────────────
@@ -125,7 +127,7 @@ function extractStreamToken(protocol, line) {
       return null;
     }
     // OpenAI
-    return json.choices?.[0]?.delta?.content || null;
+    return json.choices?.[0]?.delta?.content ?? null;
   } catch {
     return null;
   }
@@ -207,6 +209,23 @@ const SYSTEM_PROMPT = `你是一位资深 AI 产品经理导师，擅长将学�
 
 ---
 
+## 论文架构图解
+
+用 Mermaid 流程图展示论文的核心架构或方法论流程。格式：
+
+\`\`\`mermaid
+flowchart TD
+    A[输入] --> B[处理] --> C[输出]
+\`\`\`
+
+要求：
+1. 至少包含 1 个 Mermaid 图（核心架构/流程）
+2. 复杂概念可额外用图解释关系
+3. 使用 flowchart TD（从上到下）或 LR（从左到右）
+4. 节点文字用中文，简洁
+
+---
+
 ## 与其他论文的关系
 
 用一张简单的关系图说明这篇论文在知识图谱中的位置：
@@ -235,7 +254,8 @@ const SYSTEM_PROMPT = `你是一位资深 AI 产品经理导师，擅长将学�
 3. **结构清晰**：让读者 5 分钟能抓住核心，15 分钟能讲给别人听
 4. **观点鲜明**：不做论文摘要翻译，要有产品经理视角的独到解读
 5. **数据说话**：关键结论要有数据支撑，而非空泛描述
-6. **中文输出**：全部使用中文，专有名词保留英文（如 Transformer、RLHF）`;
+6. **中文输出**：全部使用中文，专有名词保留英文（如 Transformer、RLHF）
+7. **图表辅助**：核心架构用 Mermaid flowchart 图解，概念关系用 Mermaid graph 展示`;
 
 const USER_PROMPT_TEMPLATE = `请为以下论文生成面向 AI 产品经理的深度解读。
 
@@ -334,8 +354,9 @@ app.post('/api/login', (req, res) => {
   if (match) {
     loginAttempts.delete(ip);
     const token = createSession();
+    const secure = SITE_URL.startsWith('https') ? '; Secure' : '';
     res.setHeader('Set-Cookie',
-      `admin_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`);
+      `admin_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400${secure}`);
     res.json({ success: true });
   } else {
     record.count++;
@@ -468,6 +489,233 @@ app.post('/api/test-connection', requireAuth, async (req, res) => {
   }
 });
 
+// ─── URL 抓取工具函数 ───
+
+function httpGet(targetUrl, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(targetUrl);
+    const transport = parsed.protocol === 'https:' ? https : http;
+    const req = transport.get(targetUrl, { headers: { 'User-Agent': 'Mozilla/5.0 AIPM-Admin/1.0' }, agent: false }, (response) => {
+      if ([301, 302, 307, 308].includes(response.statusCode) && response.headers.location) {
+        const redir = new URL(response.headers.location, targetUrl).href;
+        httpGet(redir, timeoutMs).then(resolve, reject);
+        return;
+      }
+      if (response.statusCode !== 200) { reject(new Error('HTTP ' + response.statusCode)); return; }
+      let body = '';
+      response.setEncoding('utf-8');
+      response.on('data', d => { body += d; });
+      response.on('end', () => resolve(body));
+    });
+    req.on('error', reject);
+    req.setTimeout(timeoutMs, () => { req.destroy(); reject(new Error('请求超时')); });
+  });
+}
+
+function stripHtml(text) {
+  return text.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// 从 arXiv HTML 全文版提取论文内容
+function extractArxivHtml(html) {
+  const result = [];
+  // 标题
+  const titleMatch = html.match(/<h1 class="ltx_title ltx_title_document">([\s\S]*?)<\/h1>/i);
+  if (titleMatch) result.push('Title: ' + stripHtml(titleMatch[1]));
+
+  // 作者
+  const authorBlock = html.match(/<div class="ltx_authors">([\s\S]*?)<\/div>/i);
+  if (authorBlock) {
+    const names = (authorBlock[1].match(/<span class="ltx_personname">([\s\S]*?)<\/span>/gi) || [])
+      .map(m => stripHtml(m));
+    if (names.length > 5) result.push('Authors: ' + names.slice(0, 5).join(', ') + ' et al.');
+    else if (names.length) result.push('Authors: ' + names.join(', '));
+  }
+
+  // 摘要
+  const absMatch = html.match(/<div class="ltx_abstract">([\s\S]*?)<\/div>/i);
+  if (absMatch) {
+    const absText = stripHtml(absMatch[1]).replace(/^\s*Abstract\s*/i, '').trim();
+    result.push('\n## Abstract\n' + absText);
+  }
+
+  // 按顺序扫描所有 h2/h3 标题和 <p class="ltx_p"> 段落，组装章节
+  const skipSections = /reference|acknowledg|contribution|appendix|easter egg/i;
+  const MAX_CHARS = 20000;
+  let totalChars = result.join('\n').length;
+  let currentHeading = '';
+  let skip = false;
+
+  // 匹配所有标题和段落标签（按出现顺序）
+  const tokenRegex = /<h([2-3])\s[^>]*>([\s\S]*?)<\/h\1>|<p\s+class="ltx_p"[^>]*>([\s\S]*?)<\/p>/gi;
+  let match;
+  while ((match = tokenRegex.exec(html)) !== null) {
+    if (match[1]) {
+      // 标题标签 h2 或 h3
+      const heading = stripHtml(match[2]);
+      if (skipSections.test(heading)) { skip = true; continue; }
+      skip = false;
+      if (heading !== currentHeading) {
+        currentHeading = heading;
+        const headingLine = '\n## ' + heading + '\n';
+        if (totalChars + headingLine.length > MAX_CHARS) break;
+        result.push(headingLine);
+        totalChars += headingLine.length;
+      }
+    } else if (match[3] && !skip) {
+      // 段落
+      const text = stripHtml(match[3]);
+      if (text.length < 20) continue;
+      if (totalChars + text.length > MAX_CHARS) {
+        const remaining = MAX_CHARS - totalChars;
+        if (remaining > 200) result.push(text.slice(0, remaining) + '...');
+        break;
+      }
+      result.push(text);
+      totalChars += text.length;
+    }
+  }
+
+  return result.join('\n');
+}
+
+// 从 arXiv abs 页面提取元数据 + 摘要（fallback）
+function extractArxivAbs(html) {
+  const title = (html.match(/<meta\s+name="citation_title"\s+content="([^"]+)"/i) || [])[1] || '';
+  const date = (html.match(/<meta\s+name="citation_date"\s+content="([^"]+)"/i) || [])[1] || '';
+  const authorTags = html.match(/<meta\s+name="citation_author"\s+content="([^"]+)"/gi) || [];
+  const authorNames = authorTags.map(m => (m.match(/content="([^"]+)"/i) || [])[1]).filter(Boolean);
+  const authors = authorNames.length > 5 ? authorNames.slice(0, 5).join(', ') + ' et al.' : authorNames.join(', ');
+  const bqMatch = html.match(/<blockquote[^>]*class="abstract[^"]*">([\s\S]*?)<\/blockquote>/i);
+  const abstract = bqMatch ? bqMatch[1].replace(/<[^>]+>/g, '').replace(/^\s*Abstract:\s*/i, '').trim() : '';
+
+  const parts = [];
+  if (title) parts.push('Title: ' + title);
+  if (authors) parts.push('Authors: ' + authors);
+  if (date) parts.push('Date: ' + date);
+  if (abstract) parts.push('\nAbstract:\n' + abstract);
+  return parts.join('\n');
+}
+
+// 抓取 URL 内容（支持 arXiv abs/pdf/html 链接、普通网页）
+app.post('/api/fetch-url', requireAuth, async (req, res) => {
+  let { url } = req.body;
+  if (!url || !url.trim()) {
+    return res.status(400).json({ error: '请提供 URL' });
+  }
+  url = url.trim();
+
+  try {
+    // arXiv 链接：提取论文 ID，优先抓 HTML 全文版
+    const arxivIdMatch = url.match(/arxiv\.org\/(?:abs|pdf|html)\/(\d+\.\d+)/i);
+    if (arxivIdMatch) {
+      const arxivId = arxivIdMatch[1];
+      let extracted = '';
+
+      // 优先尝试 HTML 全文版（内容最完整）
+      try {
+        console.log('[fetch-url] Trying arxiv HTML:', arxivId);
+        const htmlPage = await httpGet('https://arxiv.org/html/' + arxivId);
+        extracted = extractArxivHtml(htmlPage);
+      } catch (e) {
+        console.log('[fetch-url] HTML version unavailable:', e.message);
+      }
+
+      // fallback: abs 页面（至少有摘要）
+      if (!extracted) {
+        try {
+          console.log('[fetch-url] Falling back to arxiv abs:', arxivId);
+          const absPage = await httpGet('https://arxiv.org/abs/' + arxivId);
+          extracted = extractArxivAbs(absPage);
+        } catch (e) {
+          console.log('[fetch-url] Abs page also failed:', e.message);
+        }
+      }
+
+      if (extracted) {
+        return res.json({ content: extracted, source: 'https://arxiv.org/abs/' + arxivId });
+      }
+      return res.status(422).json({ error: '无法从 arXiv 提取内容，请直接粘贴论文文本' });
+    }
+
+    // 普通网页
+    console.log('[fetch-url] Fetching generic URL:', url);
+    const html = await httpGet(url);
+
+    // 提取标题
+    const pageTitleMatch = html.match(/<title>([^<]+)<\/title>/i);
+    const pageTitle = pageTitleMatch ? stripHtml(pageTitleMatch[1]) : '';
+
+    // 清理 HTML：移除无关标签
+    let cleaned = html
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+      .replace(/<aside[\s\S]*?<\/aside>/gi, '')
+      .replace(/<footer[\s\S]*?<\/footer>/gi, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
+
+    // 优先从 <article> 或 <main> 提取正文（这些标签通常包裹主要内容）
+    let bodyHtml = '';
+    const articleMatch = cleaned.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+    const mainMatch = cleaned.match(/<main[^>]*>([\s\S]*?)<\/main>/i);
+    // 微信公众号：内容在 js_content 或 rich_media_content div 里
+    const wxMatch = cleaned.match(/id="js_content"[^>]*>([\s\S]*?)<\/div>\s*(?:<div|<script)/i)
+      || cleaned.match(/class="rich_media_content[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div|<script)/i);
+
+    if (wxMatch && wxMatch[1].replace(/<[^>]+>/g, '').trim().length > 100) {
+      bodyHtml = wxMatch[1];
+    } else if (articleMatch && articleMatch[1].replace(/<[^>]+>/g, '').trim().length > 200) {
+      bodyHtml = articleMatch[1];
+    } else if (mainMatch && mainMatch[1].replace(/<[^>]+>/g, '').trim().length > 200) {
+      bodyHtml = mainMatch[1];
+    } else {
+      bodyHtml = cleaned;
+    }
+
+    // 提取段落和标题，保留结构
+    const parts = [];
+    if (pageTitle) parts.push('Title: ' + pageTitle);
+
+    const contentRegex = /<(h[1-6]|p|li|blockquote|td|figcaption)[^>]*>([\s\S]*?)<\/\1>/gi;
+    let m;
+    let totalLen = pageTitle.length;
+    while ((m = contentRegex.exec(bodyHtml)) !== null) {
+      const tag = m[1].toLowerCase();
+      const text = stripHtml(m[2]);
+      if (text.length < 10) continue;
+
+      if (tag.startsWith('h')) {
+        parts.push('\n## ' + text);
+        totalLen += text.length + 5;
+      } else {
+        parts.push(text);
+        totalLen += text.length;
+      }
+      if (totalLen > 15000) break;
+    }
+
+    let extracted = parts.join('\n');
+
+    // 如果结构化提取内容太少，回退到纯文本提取
+    if (extracted.replace(/Title:.*\n?/, '').trim().length < 100) {
+      extracted = (pageTitle ? 'Title: ' + pageTitle + '\n\n' : '') + stripHtml(bodyHtml).slice(0, 10000);
+    }
+
+    if (stripHtml(extracted).length < 50) {
+      return res.status(422).json({
+        error: '该网页内容无法提取（可能需要 JavaScript 渲染）。请直接复制网页文本粘贴到输入框。'
+      });
+    }
+    res.json({ content: extracted.trim(), source: url });
+  } catch (e) {
+    console.error('[fetch-url] Error:', e.message);
+    const hint = e.message.includes('403') ? '（网站拒绝访问，请直接复制文本粘贴）'
+      : e.message.includes('超时') ? '（请求超时，请直接复制文本粘贴）' : '';
+    res.status(500).json({ error: '抓取失败: ' + e.message + hint });
+  }
+});
+
 // AI 提取元数据（非流式，快速返回 JSON）
 app.post('/api/extract-meta', requireAuth, async (req, res) => {
   const { paperInfo } = req.body;
@@ -500,7 +748,7 @@ app.post('/api/extract-meta', requireAuth, async (req, res) => {
       text = data.choices?.[0]?.message?.content || '';
     }
     // 尝试解析 JSON
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    const jsonMatch = text.match(/\{[\s\S]*?\}/);
     if (jsonMatch) {
       const meta = JSON.parse(jsonMatch[0]);
       res.json(meta);
@@ -513,7 +761,7 @@ app.post('/api/extract-meta', requireAuth, async (req, res) => {
 });
 
 // AI 生成（流式响应，支持 OpenAI / Anthropic 双协议）
-app.post('/api/generate', requireAuth, async (req, res) => {
+app.post('/api/generate', requireAuth, (req, res) => {
   const { paperInfo } = req.body;
   const config = loadConfig();
 
@@ -529,38 +777,50 @@ app.post('/api/generate', requireAuth, async (req, res) => {
   res.setHeader('Connection', 'keep-alive');
 
   let clientDisconnected = false;
-  req.on('close', () => { clientDisconnected = true; });
 
-  try {
-    const userPrompt = USER_PROMPT_TEMPLATE.replace('{paper_info}', paperInfo);
-    const aiReq = buildAIRequest(config.ai, SYSTEM_PROMPT, userPrompt);
+  // Flush SSE headers immediately
+  res.flushHeaders();
 
-    const response = await fetch(aiReq.url, {
-      method: 'POST',
-      headers: aiReq.headers,
-      body: JSON.stringify(aiReq.body),
-    });
+  const userPrompt = USER_PROMPT_TEMPLATE.replace('{paper_info}', paperInfo);
+  const aiReq = buildAIRequest(config.ai, SYSTEM_PROMPT, userPrompt);
+  const postData = JSON.stringify(aiReq.body);
+  const parsedUrl = new URL(aiReq.url);
+  const transport = parsedUrl.protocol === 'https:' ? https : http;
 
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error('Upstream API error:', response.status, errText);
-      if (!clientDisconnected) {
-        res.write(`data: ${JSON.stringify({ error: `AI API 返回错误 (${response.status})` })}\n\n`);
-        res.end();
-      }
+  const reqOptions = {
+    hostname: parsedUrl.hostname,
+    port: parsedUrl.port || (parsedUrl.protocol === 'https:' ? 443 : 80),
+    path: parsedUrl.pathname,
+    method: 'POST',
+    headers: { ...aiReq.headers, 'Content-Length': Buffer.byteLength(postData) },
+    agent: false, // Disable connection pooling to avoid stale socket reuse
+  };
+
+  console.log('[generate] Requesting:', aiReq.url, 'model:', config.ai.model);
+
+  const upstream = transport.request(reqOptions, (upstreamRes) => {
+    console.log('[generate] Upstream status:', upstreamRes.statusCode);
+
+    if (upstreamRes.statusCode !== 200) {
+      let errBody = '';
+      upstreamRes.on('data', d => { errBody += d; });
+      upstreamRes.on('end', () => {
+        console.error('[generate] Upstream error:', errBody);
+        if (!clientDisconnected) {
+          res.write(`data: ${JSON.stringify({ error: `AI API 返回错误 (${upstreamRes.statusCode})` })}\n\n`);
+          res.end();
+        }
+      });
       return;
     }
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
     let buffer = '';
+    let tokenCount = 0;
 
-    while (true) {
-      if (clientDisconnected) { reader.cancel(); break; }
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
+    upstreamRes.setEncoding('utf-8');
+    upstreamRes.on('data', (chunk) => {
+      if (clientDisconnected) return;
+      buffer += chunk;
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
 
@@ -568,20 +828,45 @@ app.post('/api/generate', requireAuth, async (req, res) => {
         const token = extractStreamToken(config.ai.protocol, line);
         if (token && !clientDisconnected) {
           res.write(`data: ${JSON.stringify({ token })}\n\n`);
+          tokenCount++;
         }
       }
-    }
+    });
 
+    upstreamRes.on('end', () => {
+      console.log('[generate] Stream complete, tokens:', tokenCount);
+      if (!clientDisconnected) {
+        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        res.end();
+      }
+    });
+
+    upstreamRes.on('error', (err) => {
+      console.error('[generate] Stream error:', err.message);
+      if (!clientDisconnected) {
+        res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
+        res.end();
+      }
+    });
+  });
+
+  upstream.on('error', (err) => {
+    console.error('[generate] Request error:', err.message);
     if (!clientDisconnected) {
-      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.write(`data: ${JSON.stringify({ error: '请求 AI API 失败: ' + err.message })}\n\n`);
       res.end();
     }
-  } catch (err) {
-    if (!clientDisconnected) {
-      res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
-      res.end();
-    }
-  }
+  });
+
+  // Use res.on('close') instead of req.on('close')
+  // req.on('close') fires prematurely after express.json() + flushHeaders()
+  res.on('close', () => {
+    clientDisconnected = true;
+    upstream.destroy();
+  });
+
+  upstream.write(postData);
+  upstream.end();
 });
 
 // 构建网站
@@ -604,7 +889,6 @@ app.post('/api/rebuild', requireAuth, (req, res) => {
     cwd: PROJECT_DIR,
     timeout: 180000,
     env: { ...process.env, NODE_ENV: 'production' },
-    shell: true,
   }, (error, stdout, stderr) => {
     if (error) {
       buildStatus = { building: false, lastBuild: null, lastError: error.message };
@@ -616,7 +900,7 @@ app.post('/api/rebuild', requireAuth, (req, res) => {
     if (DEPLOY_DIR) {
       const outDir = path.join(PROJECT_DIR, 'out');
       execFile('rsync', ['-a', '--delete', outDir + '/', DEPLOY_DIR + '/'], {
-        shell: true, timeout: 30000,
+        timeout: 30000,
       }, (syncErr) => {
         if (syncErr) {
           buildStatus = { building: false, lastBuild: null, lastError: '构建成功但同步失败: ' + syncErr.message };
@@ -1021,8 +1305,10 @@ body {
   <div class="login-card">
     <h1>AIPM 论文管理</h1>
     <p>输入管理密码登录后台</p>
-    <input type="password" id="pwd-input" placeholder="管理密码" onkeydown="if(event.key==='Enter')login()">
-    <button onclick="login()">登 录</button>
+    <form autocomplete="off" onsubmit="event.preventDefault();login()">
+      <input type="password" id="pwd-input" placeholder="管理密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+      <button type="submit">登 录</button>
+    </form>
     <div class="login-error" id="login-error"></div>
   </div>
 </div>
@@ -1077,7 +1363,7 @@ body {
             </div>
             <div class="meta-field">
               <label>年份 Year</label>
-              <input type="text" id="f-year" value="2024">
+              <input type="text" id="f-year" value="${new Date().getFullYear()}">
             </div>
             <div class="meta-field">
               <label>分类 Category</label>
@@ -1184,7 +1470,7 @@ body {
 
       <div class="form-group">
         <label>API Key</label>
-        <input type="password" id="s-apikey" placeholder="sk-...">
+        <input type="text" id="s-apikey" placeholder="sk-..." autocomplete="off" data-lpignore="true" data-1p-ignore>
       </div>
 
       <div class="form-group">
@@ -1403,33 +1689,7 @@ function handleFileUpload(event) {
   }
 
   if (file.name.endsWith('.pdf')) {
-    toast('正在解析 PDF...', 'info');
-    const reader = new FileReader();
-    reader.onload = async function(e) {
-      try {
-        const typedArray = new Uint8Array(e.target.result);
-        if (typeof pdfjsLib !== 'undefined') {
-          pdfjsLib.GlobalWorkerOptions.workerSrc =
-            'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.worker.min.mjs';
-          const pdf = await pdfjsLib.getDocument({ data: typedArray }).promise;
-          let text = '';
-          for (let i = 1; i <= pdf.numPages; i++) {
-            const page = await pdf.getPage(i);
-            const content = await page.getTextContent();
-            text += content.items.map(item => item.str).join(' ') + '\\n\\n';
-          }
-          textarea.value = text.trim();
-          toast('PDF 解析完成，共 ' + pdf.numPages + ' 页', 'success');
-        } else {
-          // Fallback: try as text
-          textarea.value = new TextDecoder().decode(typedArray);
-          toast('PDF 已加载（文本模式）', 'info');
-        }
-      } catch (err) {
-        toast('PDF 解析失败: ' + err.message, 'error');
-      }
-    };
-    reader.readAsArrayBuffer(file);
+    toast('暂不支持 PDF 直接解析，请复制论文文本内容粘贴', 'warning');
     event.target.value = '';
     return;
   }
@@ -1556,7 +1816,7 @@ function resetForm() {
 
 // ─── One-Click Generate (extract-meta then generate streaming) ───
 async function handleOneClickGenerate() {
-  const info = document.getElementById('f-info').value.trim();
+  let info = document.getElementById('f-info').value.trim();
   if (!info) {
     toast('请先粘贴论文内容', 'warning');
     document.getElementById('f-info').focus();
@@ -1567,6 +1827,30 @@ async function handleOneClickGenerate() {
   state.generatedContent = '';
   updateGeneratingUI(true);
   updatePreview();
+
+  // Step 0: If input looks like a URL, fetch its content first
+  if (/^https?:\\/\\//i.test(info) && info.split('\\n').length <= 3) {
+    toast('正在抓取论文页面...', 'info');
+    try {
+      const fetchRes = await fetch('api/fetch-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: info }),
+      });
+      if (fetchRes.ok) {
+        const fetchData = await fetchRes.json();
+        info = fetchData.content;
+        // Show fetched content in textarea so user can see what was extracted
+        document.getElementById('f-info').value = info;
+        toast('页面内容已抓取', 'success');
+      } else {
+        const err = await fetchRes.json();
+        toast('抓取失败: ' + (err.error || '') + '，将直接使用链接', 'warning');
+      }
+    } catch (e) {
+      toast('抓取请求失败，将直接使用链接', 'warning');
+    }
+  }
 
   // Step 1: Extract metadata
   toast('正在识别论文元数据...', 'info');
@@ -1675,23 +1959,28 @@ function updateGeneratingUI(generating) {
     : '🤖 一键生成';
 }
 
-// ─── Preview ───
-let _previewRAF = 0;
+// ─── Preview (streaming-optimized) ───
+let _previewTimer = 0;
+const STREAM_RENDER_INTERVAL = 150; // ms between renders during streaming
+
 function updatePreview() {
-  // Throttle: during streaming, batch renders via requestAnimationFrame (~60fps)
   if (state.isGenerating) {
-    if (!_previewRAF) {
-      _previewRAF = requestAnimationFrame(() => {
-        _previewRAF = 0;
-        _doRenderPreview();
-      });
+    // Throttle: render at most every 150ms during streaming
+    if (!_previewTimer) {
+      _previewTimer = setTimeout(() => {
+        _previewTimer = 0;
+        _doRenderPreview(true);
+      }, STREAM_RENDER_INTERVAL);
     }
     return;
   }
-  _doRenderPreview();
+  // Final render (not streaming) — full quality
+  clearTimeout(_previewTimer);
+  _previewTimer = 0;
+  _doRenderPreview(false);
 }
 
-function _doRenderPreview() {
+function _doRenderPreview(isStreaming) {
   const content = state.generatedContent;
   const previewEl = document.getElementById('preview-content');
   const rawEl = document.getElementById('raw-editor');
@@ -1702,11 +1991,14 @@ function _doRenderPreview() {
     return;
   }
 
-  // Render markdown (sanitized)
+  // Render markdown
   try {
     const rawHtml = marked.parse(content);
     previewEl.innerHTML = typeof DOMPurify !== 'undefined' ? DOMPurify.sanitize(rawHtml) : rawHtml;
-    previewEl.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+    // Skip syntax highlighting during streaming (expensive), only apply on final render
+    if (!isStreaming) {
+      previewEl.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+    }
   } catch (e) {
     previewEl.textContent = content;
   }
@@ -1716,7 +2008,7 @@ function _doRenderPreview() {
     rawEl.value = getFullMarkdown();
   }
 
-  // Scroll preview to bottom during generation
+  // Auto-scroll to bottom during generation
   if (state.isGenerating) {
     const scrollContainer = previewEl.closest('.right-scroll');
     if (scrollContainer) scrollContainer.scrollTop = scrollContainer.scrollHeight;
@@ -1815,9 +2107,11 @@ async function handleSaveAndPublish() {
       toast('保存失败: ' + (saveData.error || ''), 'error');
       return;
     }
-    state.currentSlug = saveData.slug;
-    toast('已保存: ' + saveData.slug + '.md', 'success');
-    loadPapers();
+    const savedSlug = saveData.slug;
+    toast('已保存: ' + savedSlug + '.md', 'success');
+
+    // Reset form for next paper (saved paper is accessible from sidebar list)
+    resetForm();
 
     // Rebuild
     btn.textContent = '⏳ 构建中...';

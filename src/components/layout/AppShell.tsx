@@ -35,10 +35,19 @@ export default function AppShell({
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
   const [quotedText, setQuotedText] = useState("");
+  const [autoAsk, setAutoAsk] = useState(false);
   const [panelWidth, setPanelWidth] = useState(DEFAULT_PANEL_WIDTH);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
 
   const handleQuote = (text: string) => {
+    setAutoAsk(false);
+    setQuotedText(text);
+    setRightOpen(true);
+    if (panelCollapsed) setPanelCollapsed(false);
+  };
+
+  const handleAsk = (text: string) => {
+    setAutoAsk(true);
     setQuotedText(text);
     setRightOpen(true);
     if (panelCollapsed) setPanelCollapsed(false);
@@ -105,7 +114,7 @@ export default function AppShell({
 
       {/* Main content - with margins for sidebars on desktop */}
       <main className="app-main-content pt-12 md:pt-0 md:ml-[260px] min-h-screen transition-[margin] duration-300">
-        <SelectionQuote onQuote={handleQuote} onSaveNote={lessonSlug ? handleSaveNote : undefined}>
+        <SelectionQuote onQuote={handleQuote} onAsk={handleAsk} onSaveNote={lessonSlug ? handleSaveNote : undefined}>
           {children}
         </SelectionQuote>
       </main>
@@ -129,7 +138,8 @@ export default function AppShell({
         isOpen={rightOpen}
         onToggle={() => setRightOpen((v) => !v)}
         quotedText={quotedText}
-        onClearQuote={() => setQuotedText("")}
+        autoAsk={autoAsk}
+        onClearQuote={() => { setQuotedText(""); setAutoAsk(false); }}
         panelWidth={panelWidth}
         onWidthChange={handleWidthChange}
         isCollapsed={panelCollapsed}

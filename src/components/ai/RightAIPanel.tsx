@@ -17,6 +17,7 @@ interface RightAIPanelProps {
   isOpen: boolean;
   onToggle: () => void;
   quotedText?: string;
+  autoAsk?: boolean;
   onClearQuote?: () => void;
   panelWidth: number;
   onWidthChange: (width: number) => void;
@@ -40,6 +41,7 @@ export default function RightAIPanel({
   isOpen,
   onToggle,
   quotedText,
+  autoAsk,
   onClearQuote,
   panelWidth,
   onWidthChange,
@@ -67,12 +69,14 @@ export default function RightAIPanel({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Auto-focus input when quote arrives
+  // Auto-focus input when quote arrives, auto-send if autoAsk
   useEffect(() => {
-    if (quotedText) {
+    if (quotedText && autoAsk && hasApiKey && !isLoading) {
+      sendMessage();
+    } else if (quotedText) {
       inputRef.current?.focus();
     }
-  }, [quotedText]);
+  }, [quotedText, autoAsk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drag resize handlers
   useEffect(() => {
