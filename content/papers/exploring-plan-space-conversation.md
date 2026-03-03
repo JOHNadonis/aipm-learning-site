@@ -4,7 +4,7 @@ authors: "Guilhem Fouilhé, Rebecca Eifler, Antonin Poché, Sylvie Thiébaux, Ni
 year: 2026
 category: "product"
 importance: "recommended"
-oneLiner: "用对话探索规划空间，而不是直接给用户一个"最优解"。"
+oneLiner: "用对话探索规划空间，而不是直接给用户一个「最优解」。"
 ---
 
 # Exploring Plan Space Conversation

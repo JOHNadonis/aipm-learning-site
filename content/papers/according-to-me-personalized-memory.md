@@ -4,7 +4,7 @@ authors: "Mei, J.; Chen, J.; Yang, G.; Hou, X.; Li, M.; Byrne, B."
 year: 2026
 category: "product"
 importance: "recommended"
-oneLiner: "个性化记忆不是"存所有对话"，而是"知道谁是谁的谁"——同一个词在不同用户语境下指向不同实体。"
+oneLiner: "个性化记忆不是「存所有对话」，而是「知道谁是谁的谁」——同一个词在不同用户语境下指向不同实体。"
 ---
 
 # According To Me Personalized Memory

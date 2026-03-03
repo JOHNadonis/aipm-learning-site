@@ -4,7 +4,7 @@ authors: "Chen, J.; Gong, C.; Li, H.; Liu, Z.; Tian, Z.; Fu, X.; Wu, S.; Zhang, 
 year: 2026
 category: "product"
 importance: "recommended"
-oneLiner: "训练Agent不只要"完成任务"，还要"遵守规则"——约束验证把隐式规则变成显式reward signal。"
+oneLiner: "训练Agent不只要「完成任务」，还要「遵守规则」——约束验证把隐式规则变成显式reward signal。"
 ---
 
 # Cove Constraint Guided Tool Use
